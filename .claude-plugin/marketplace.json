@@ -1,0 +1,10 @@
+{
+  "name": "DiagonAlley",
+  "description": "通用工具插件市场 - 各种实用工具和技能集合",
+  "plugins": [
+    {
+      "id": "example-toolkit",
+      "path": "plugins/example-toolkit"
+    }
+  ]
+}
