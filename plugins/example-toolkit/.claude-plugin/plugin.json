@@ -3,6 +3,5 @@
   "version": "1.0.0",
   "description": "示例工具包 - 演示插件结构的模板",
   "skills": "./skills/",
-  "commands": "./commands/",
-  "agents": "./agents/"
+  "commands": "./commands/"
 }
