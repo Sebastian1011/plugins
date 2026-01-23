@@ -1,7 +1,6 @@
 {
   "name": "smart-dev-flow",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "端到端的自动化研发流程（需求 -> 设计 -> 开发 -> 测试 -> PR），支持迭代循环和独立代码审查",
-  "skills": "./skills/",
-  "agents": "./agents/"
+  "skills": "./skills/"
 }
