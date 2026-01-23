@@ -1,14 +1,22 @@
 {
-  "name": "DiagonAlley",
+  "name": "diagon-alley",
+  "owner": {
+    "name": "ProjectX-AUX",
+    "email": "projectx-aux@example.com"
+  },
   "description": "通用工具插件市场 - 各种实用工具和技能集合",
   "plugins": [
     {
-      "id": "example-toolkit",
-      "path": "plugins/example-toolkit"
+      "name": "example-toolkit",
+      "source": "./plugins/example-toolkit",
+      "description": "示例工具包 - 演示插件结构的模板",
+      "version": "1.0.0"
     },
     {
-      "id": "smart-dev-flow",
-      "path": "plugins/smart-dev-flow"
+      "name": "smart-dev-flow",
+      "source": "./plugins/smart-dev-flow",
+      "description": "端到端的自动化研发流程，支持迭代循环和独立代码审查",
+      "version": "2.0.0"
     }
   ]
 }
