@@ -280,6 +280,12 @@ while (tests_failing OR coverage < coverage_threshold):
 
 **此步骤为强制步骤，不可跳过！**
 
+**为什么必须使用 Task 工具**：
+- Task 工具会创建一个**全新的、干净的上下文**
+- code-reviewer 代理**不会继承**当前会话的任何对话历史
+- 这确保审查是**客观的、无偏见的**，避免开发者的认知偏见
+- 代理必须通过读取文件来理解代码，而不是依赖开发过程的记忆
+
 **必须执行的 Task 工具调用格式**：
 ```json
 {
@@ -287,12 +293,12 @@ while (tests_failing OR coverage < coverage_threshold):
   "parameters": {
     "subagent_type": "smart-dev-flow:code-reviewer",
     "description": "独立代码审查",
-    "prompt": "请对以下代码变更进行独立审查：\n\n变更的文件列表：[列出所有变更的文件]\n设计文档路径：[docs/design/DESIGN_XXX.md]\n功能检查清单：[从设计文档中提取]\n\n审查要求：\n1. 代码质量检查\n2. 逻辑正确性验证\n3. 安全性审查\n4. 性能评估\n5. 需求完整性对照"
+    "prompt": "请对以下代码变更进行独立审查（你运行在隔离上下文中，没有开发过程的任何信息）：\n\n变更的文件列表：[列出所有变更的文件的完整路径]\n设计文档路径：[docs/design/DESIGN_XXX.md]\n功能检查清单：[从设计文档中提取完整清单]\n\n你需要：\n1. 首先读取设计文档理解需求\n2. 读取所有变更的文件\n3. 执行完整的代码审查\n4. 输出审查报告（LGTM 或 NEEDS_WORK）"
   }
 }
 ```
 
-**执行指令**：立即调用 Task 工具，不得延迟或跳过。
+**执行指令**：立即调用 Task 工具，不得延迟或跳过。严禁在主会话中直接执行代码审查。
 
 ### 3.2 审查范围
 
