@@ -5,6 +5,10 @@
     {
       "id": "example-toolkit",
       "path": "plugins/example-toolkit"
+    },
+    {
+      "id": "smart-dev-flow",
+      "path": "plugins/smart-dev-flow"
     }
   ]
 }
