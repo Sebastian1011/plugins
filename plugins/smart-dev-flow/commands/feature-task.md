@@ -1,18 +1,6 @@
 ---
-name: feature-task
 description: 启动完整的研发流水线。支持迭代循环直到需求完整实现。
-arguments:
-  - name: requirement
-    description: 需求描述
-    required: true
-  - name: max_iterations
-    description: 最大迭代次数（默认 100）
-    required: false
-    default: "100"
-  - name: coverage_threshold
-    description: 测试覆盖率阈值（默认 90）
-    required: false
-    default: "90"
+argument-hint: 需求描述 [max_iterations] [coverage_threshold]
 ---
 
 # 自动化研发工作流 (Standard Operating Procedure)
