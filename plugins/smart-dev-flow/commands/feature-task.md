@@ -15,13 +15,15 @@ argument-hint: 需求描述 [max_iterations] [coverage_threshold]
 PHASE_1_COMPLETE = false  # 需求分析与设计完成
 PHASE_2_COMPLETE = false  # 编码与测试完成
 PHASE_3_COMPLETE = false  # 代码审查完成
-PHASE_4_COMPLETE = false  # PR 创建完成
+PHASE_4_COMPLETE = false  # 代码提交完成（git repo 创建 PR；非 git repo 跳过 PR）
+IS_GIT_REPO = unknown     # 是否为 git 仓库（阶段 4 开始时检测）
 ```
 
 **任务终止条件**：
 - 只有当 `PHASE_4_COMPLETE = true` 时，才能结束任务
 - 严禁在任何阶段提前终止
 - 每个阶段完成后必须立即进入下一阶段
+- 阶段 4 行为依赖 `IS_GIT_REPO`：是 git repo 必须创建 PR；非 git repo 跳过分支/提交/PR 步骤，直接完成
 
 ## 全局参数
 
@@ -109,10 +111,11 @@ PHASE_4_COMPLETE = false  # PR 创建完成
                                   ▼ (退出循环: LGTM + 需求完成)
 ┌─────────────────────────────────────────────────────────────────┐
 │                    阶段 4: 代码提交与合入                         │
-│  - 创建分支 feat/[task-id]                                      │
-│  - Conventional Commits 提交                                    │
-│  - gh pr create                                                │
-│  - 输出 PR 链接                                                 │
+│  - 检测是否为 git 仓库（git rev-parse --is-inside-work-tree）    │
+│  - [git repo]   创建分支 feat/[task-id]                         │
+│                 Conventional Commits 提交                       │
+│                 gh pr create → 输出 PR 链接                     │
+│  - [非 git repo] 跳过分支/提交/PR，输出完成报告（无 PR 链接）     │
 └─────────────────────────────────────────────────────────────────┘
                                   │
                                   ▼
@@ -375,14 +378,34 @@ else:
 
 ## 阶段 4：代码提交与合入
 
-> **重要提示**：此阶段为任务的最后阶段，必须完成 PR 创建后才能结束任务。
+> **重要提示**：此阶段为任务的最后阶段。
+> - 若当前目录为 git 仓库：必须完成 PR 创建后才能结束任务。
+> - 若当前目录不是 git 仓库：跳过分支/提交/PR 步骤，输出完成报告即可结束任务（其他验证流程照常执行）。
 
 **前置检查清单**（必须全部满足才能进入此阶段）：
 - [x] 阶段 1 已完成（PHASE_1_COMPLETE = true）- 设计文档已审批
 - [x] 阶段 2 已完成（PHASE_2_COMPLETE = true）- 测试通过且覆盖率达标
 - [x] 阶段 3 已完成（PHASE_3_COMPLETE = true）- 代码审查通过（LGTM）
 
-**此阶段为任务的最后阶段，完成后才能结束任务。**
+### 4.0 仓库类型检测
+
+进入阶段 4 后，**第一步**必须先检测当前目录是否为 git 仓库：
+
+```bash
+git rev-parse --is-inside-work-tree 2>/dev/null
+```
+
+- 若命令输出 `true`（退出码 0）：`IS_GIT_REPO = true`，按 4.1 → 4.2 → 4.3 → 4.4 完整执行
+- 若命令失败或输出非 `true`：`IS_GIT_REPO = false`，**跳过 4.1 / 4.2 / 4.3**，直接执行 4.4 的完成报告（不创建分支、不生成提交、不调用 `gh pr create`）
+
+输出一行检测结果，例如：
+```
+[阶段 4] 仓库类型检测: IS_GIT_REPO = true（将创建 PR）
+# 或
+[阶段 4] 仓库类型检测: IS_GIT_REPO = false（非 git 仓库，跳过 PR 创建）
+```
+
+> 以下 4.1 / 4.2 / 4.3 步骤仅在 `IS_GIT_REPO = true` 时执行。
 
 ### 4.1 分支管理
 
@@ -446,13 +469,19 @@ EOF
 
 ### 4.4 清理与完成
 
-**完整性验证**（PR 创建后必须验证）：
-- [ ] PR 已成功创建
-- [ ] PR 链接已输出
-- [ ] 所有 4 个阶段状态均为 true
+**完整性验证**：
+- 若 `IS_GIT_REPO = true`：
+  - [ ] PR 已成功创建
+  - [ ] PR 链接已输出
+  - [ ] 所有 4 个阶段状态均为 true
+- 若 `IS_GIT_REPO = false`：
+  - [ ] 已跳过 4.1 / 4.2 / 4.3（不创建分支、不提交、不调用 `gh pr create`）
+  - [ ] 所有 4 个阶段状态均为 true（PHASE_4_COMPLETE 在跳过 PR 的情况下也置为 true）
 
-1. 输出 PR 链接
+1. 若为 git repo：输出 PR 链接；否则输出"非 git 仓库，已跳过 PR 创建"。
 2. 汇总迭代统计并确认所有阶段完成：
+
+   **git 仓库版本**：
    ```
    ═══════════════════════════════════════════════════
    任务完成！
@@ -465,7 +494,31 @@ EOF
    PHASE_4_COMPLETE = true ✓ (PR 创建)
 
    【任务摘要】
+   仓库类型: git repo
    PR 链接: https://github.com/...
+   总迭代次数: [N]
+   最终覆盖率: [XX]%
+   设计文档: docs/design/DESIGN_XXX.md
+
+   所有 4 个阶段均已完成，任务结束。
+   ═══════════════════════════════════════════════════
+   ```
+
+   **非 git 仓库版本**：
+   ```
+   ═══════════════════════════════════════════════════
+   任务完成！
+   ═══════════════════════════════════════════════════
+
+   【阶段完成状态验证】
+   PHASE_1_COMPLETE = true ✓ (需求分析与设计)
+   PHASE_2_COMPLETE = true ✓ (编码与测试)
+   PHASE_3_COMPLETE = true ✓ (代码审查)
+   PHASE_4_COMPLETE = true ✓ (非 git 仓库，已跳过 PR)
+
+   【任务摘要】
+   仓库类型: 非 git 仓库
+   PR 链接: N/A（已跳过）
    总迭代次数: [N]
    最终覆盖率: [XX]%
    设计文档: docs/design/DESIGN_XXX.md
@@ -475,7 +528,9 @@ EOF
    ```
 3. 询问是否删除设计草稿
 
-**重要**：只有在上述所有阶段状态均为 true 且 PR 链接已输出后，才能结束任务。
+**重要**：
+- 若 `IS_GIT_REPO = true`：必须在 PR 链接输出后才能结束任务。
+- 若 `IS_GIT_REPO = false`：完成报告输出后即可结束任务，不得因缺少 PR 链接而阻塞。
 
 ---
 
@@ -496,15 +551,16 @@ EOF
 |---------|---------|---------|---------|
 | 阶段 1 | 设计文档审批通过 | 立即进入阶段 2 | 跳过设计、直接编码 |
 | 阶段 2 | 测试通过 + 覆盖率达标 | 立即进入阶段 3 | 跳过代码审查、直接提交 |
-| 阶段 3 | LGTM + 功能完整 | 立即进入阶段 4 | 跳过 PR 创建、直接结束 |
-| 阶段 4 | PR 创建成功 | 输出完成报告 | 未创建 PR 就结束任务 |
+| 阶段 3 | LGTM + 功能完整 | 立即进入阶段 4 | 跳过仓库检测、直接结束 |
+| 阶段 4（git repo） | PR 创建成功 | 输出完成报告 | 未创建 PR 就结束任务 |
+| 阶段 4（非 git repo） | 完成报告输出 | 输出完成报告（含 "PR 链接: N/A"） | 强行创建分支/调用 `gh pr create` |
 
 ### 任务终止保护规则
 
 **严禁在以下情况下结束任务**：
 - `PHASE_4_COMPLETE = false`
-- PR 链接未输出
 - 任何阶段状态为 false
+- `IS_GIT_REPO = true` 但 PR 链接未输出
 
 **允许结束任务的唯一条件**：
 ```
@@ -512,7 +568,10 @@ PHASE_1_COMPLETE = true AND
 PHASE_2_COMPLETE = true AND
 PHASE_3_COMPLETE = true AND
 PHASE_4_COMPLETE = true AND
-PR_LINK_OUTPUT = true
+(
+  (IS_GIT_REPO = true  AND PR_LINK_OUTPUT = true) OR
+  (IS_GIT_REPO = false AND PR_LINK_OUTPUT = N/A)
+)
 ```
 
 **违规处理**：如果在条件不满足时尝试结束任务，必须：
@@ -535,7 +594,8 @@ PR_LINK_OUTPUT = true
 | 测试连续失败 5 次 | 暂停，请求用户介入 |
 | 达到最大迭代次数 | 警告，输出当前状态，请求用户决策 |
 | 无法检测测试框架 | 询问用户测试命令 |
-| `gh` 命令不可用 | 提示安装 GitHub CLI |
+| `gh` 命令不可用（且 IS_GIT_REPO = true） | 提示安装 GitHub CLI |
+| 非 git 仓库（IS_GIT_REPO = false） | 跳过阶段 4 的分支/提交/PR 步骤，正常输出完成报告 |
 | 覆盖率工具不可用 | 警告并继续，跳过覆盖率检查 |
 
 ### 状态检查点
